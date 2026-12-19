@@ -34,6 +34,7 @@
     {
       "name": "Floppy file copy against real full NTFS volume",
       "type": "command",
+      "requires": ["Isolated full NTFS volume"],
       "argv": [
         "node",
         "{project}/.testbench/floppy-vhd.test.cjs",
@@ -62,6 +63,7 @@
     {
       "name": "Installed helper checks",
       "type": "command",
+      "requires": ["Verify and install pinned Windows release"],
       "argv": [
         "powershell.exe",
         "-NoProfile",
@@ -78,6 +80,7 @@
     {
       "name": "Installed Windows GUI and local account scenarios",
       "type": "command",
+      "requires": ["Verify and install pinned Windows release"],
       "argv": [
         "powershell.exe",
         "-NoProfile",
@@ -94,6 +97,7 @@
     {
       "name": "WinFsp local account mount and remount scenarios",
       "type": "command",
+      "requires": ["Verify and install pinned Windows release"],
       "argv": [
         "powershell.exe",
         "-NoProfile",

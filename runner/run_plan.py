@@ -51,7 +51,10 @@ class Pressure:
         return free
     def close(self):
         if os.name=='nt' and self.image.exists():
-            diskpart(f'select vdisk file="{self.image}"\ndetach vdisk\nexit\n',self.scratch)
+            try:
+                diskpart(f'select vdisk file="{self.image}"\ndetach vdisk\nexit\n',self.scratch)
+            except RuntimeError as e:
+                if 'the virtual disk is already detached.' not in str(e).casefold():raise
             self.image.unlink()
 
 def suggest(text):
@@ -76,12 +79,15 @@ def run_plan(plan,project,report_path):
     report_path=Path(report_path).resolve(); report_path.parent.mkdir(parents=True,exist_ok=True)
     scratch=Path(tempfile.mkdtemp(prefix='testbench-run-')); fixture=scratch/'fixture.bin';fixture.write_bytes(os.urandom(8*1024*1024))
     variables={'project':project,'scratch':scratch,'fixture':fixture,'pressure':'__NO_PRESSURE_VOLUME__'}
-    pressure=None
+    pressure=None;statuses={}
     try:
         for step in plan.get('steps',[])[:100]:
             start=time.monotonic(); name=step.get('name','Test'); typ=step.get('type','observe'); r=None
             try:
-                if typ=='disk_pressure':
+                prerequisite=next((required for required in step.get('requires',[]) if statuses.get(required)!='pass'),None)
+                if prerequisite:
+                    r=result(name,'blocked',f'Requires a passing result for {prerequisite}.')
+                elif typ=='disk_pressure':
                     if not plan.get('disposable_vm'): r=result(name,'blocked','Enable disposable VM confirmation before attaching a VHD.')
                     elif pressure:r=result(name,'blocked','Only one pressure volume per run.')
                     elif os.name!='nt':r=result(name,'blocked','Windows VM required for actual VHD pressure.')
@@ -132,6 +138,7 @@ def run_plan(plan,project,report_path):
             if r['status']=='fail':
                 r['severity']='review'
                 r['fix']=suggest(r['detail']+' '+r.get('log',''))
+            statuses[name]=r['status']
             r['seconds']=round(time.monotonic()-start,2);report['results'].append(r)
             report_path.write_text(json.dumps(report,indent=2),encoding='utf-8')
     finally:

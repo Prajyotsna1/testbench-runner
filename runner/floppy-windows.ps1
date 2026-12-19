@@ -8,7 +8,14 @@ $project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\Floppy'
 function CheckedDownload($Url, $File, $Expected) {
   Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $File
-  if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Expected) {
+  $hasher = [Security.Cryptography.SHA256]::Create()
+  try {
+    $stream = [IO.File]::OpenRead($File)
+    try {
+      $actual = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+    } finally { $stream.Dispose() }
+  } finally { $hasher.Dispose() }
+  if ($actual -ne $Expected) {
     Remove-Item -LiteralPath $File -Force
     throw 'Downloaded artifact SHA-256 does not match the pinned release.'
   }
