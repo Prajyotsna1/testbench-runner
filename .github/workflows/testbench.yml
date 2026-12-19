@@ -1,0 +1,61 @@
+name: TestBench isolated execution
+run-name: TestBench ${{ inputs.request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Public repository owner/name
+        type: string
+        required: true
+      commit:
+        description: Immutable source revision
+        type: string
+        required: true
+      tags:
+        description: Non-sensitive scenario categories
+        type: string
+        required: false
+      platform:
+        description: Runner family
+        type: choice
+        options: [linux, windows]
+        required: true
+      request_id:
+        description: Correlation ID
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  isolated-tests:
+    runs-on: ${{ inputs.platform == 'windows' && 'windows-2025' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install free browser automation
+        continue-on-error: true
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Discover and execute checks
+        env:
+          TB_TARGET: ${{ inputs.target }}
+          TB_COMMIT: ${{ inputs.commit }}
+          TB_TAGS: ${{ inputs.tags }}
+        run: python runner_job.py
+      - name: Return actual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testbench-evidence-${{ inputs.request_id }}
+          path: artifacts/report.json
+          if-no-files-found: error
+          retention-days: 1

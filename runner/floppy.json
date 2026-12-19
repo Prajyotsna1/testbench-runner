@@ -1,0 +1,117 @@
+{
+  "title": "Floppy \u00b7 Storage pressure",
+  "repository": "https://github.com/samsaturn007-git/Floppy",
+  "steps": [
+    {
+      "name": "Existing automated tests",
+      "type": "command",
+      "argv": [
+        "node",
+        "--test",
+        "tests/core.test.js",
+        "tests/cloud.test.js",
+        "tests/engine.test.js"
+      ],
+      "cwd": "{project}/Windows",
+      "timeout": 180
+    },
+    {
+      "name": "ENOSPC regression (fault injection)",
+      "type": "command",
+      "argv": [
+        "node",
+        "--test",
+        "{project}/.testbench/floppy-pressure.test.cjs"
+      ],
+      "cwd": "{project}",
+      "timeout": 120
+    },
+    {
+      "name": "Isolated full NTFS volume",
+      "type": "disk_pressure",
+      "size_mb": 256
+    },
+    {
+      "name": "Floppy file copy against real full NTFS volume",
+      "type": "command",
+      "argv": [
+        "node",
+        "{project}/.testbench/floppy-vhd.test.cjs",
+        "{pressure}",
+        "{fixture}"
+      ],
+      "cwd": "{project}",
+      "timeout": 90
+    },
+    {
+      "name": "Verify and install pinned Windows release",
+      "type": "command",
+      "argv": [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{project}/.testbench/floppy-windows.ps1",
+        "-Mode",
+        "Prepare"
+      ],
+      "cwd": "{project}",
+      "timeout": 420
+    },
+    {
+      "name": "Installed helper checks",
+      "type": "command",
+      "argv": [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{project}/.testbench/floppy-windows.ps1",
+        "-Mode",
+        "Smoke"
+      ],
+      "cwd": "{project}",
+      "timeout": 120
+    },
+    {
+      "name": "Installed Windows GUI and local account scenarios",
+      "type": "command",
+      "argv": [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{project}/.testbench/floppy-windows.ps1",
+        "-Mode",
+        "Installed"
+      ],
+      "cwd": "{project}",
+      "timeout": 420
+    },
+    {
+      "name": "WinFsp local account mount and remount scenarios",
+      "type": "command",
+      "argv": [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{project}/.testbench/floppy-windows.ps1",
+        "-Mode",
+        "Mount"
+      ],
+      "cwd": "{project}",
+      "timeout": 600
+    },
+    {
+      "name": "System-volume cache pressure and live providers",
+      "type": "observe",
+      "detail": "VHD pressure does not exhaust the system volume. Isolate Floppy profile/cache on a bounded guest volume and use disposable authorized accounts. Independently verify remote bytes, pending queue and recovery; no live provider is required or contacted by this plan."
+    }
+  ],
+  "commit": "4b033fbf1130d913de81fa5485dc94332cbf3e6d"
+}
